@@ -1,4 +1,4 @@
-THORAX - squish, servo, rubber and alien noise box
+THORAX - squish, servo, rubber, alien, latex and spit noise box
 
 PUT IT ON YOUR PHONE (GitHub Pages, no command line)
 1. Unzip this. You get one folder of files with nothing nested inside it.

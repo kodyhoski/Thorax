@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Thorax</title>
-<meta name="claude:search" content="Thorax is a phone-sized noise box and synthesizer. You press and drag on a pad to crush a beetle, fold a robot arm, stretch rubber or scramble an alien voice, shape each sound with sliders, and sequence rolls on a 16-step grid. Flat bright color per sound engine. Records and bounces WAV files. Also: squish synth, sound design toy, foley generator, drum machine.">
+<meta name="claude:search" content="Thorax is a phone-sized noise box and synthesizer. You press and drag on a pad to crush a beetle, fold a robot arm, stretch rubber, snap a latex sheet, squish spit through teeth or scramble an alien voice, shape each sound with sliders, and sequence rolls on a 16-step grid. Flat bright color per sound engine. Records and bounces WAV files. Also: squish synth, sound design toy, foley generator, drum machine.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Thorax">
@@ -17,11 +17,11 @@ button,select,input{font:inherit;color:inherit;border:0;border-radius:6px;backgr
 button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--g)}
 button:active{background:var(--mid)}button:disabled{opacity:.4}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}
+.row{display:flex;gap:6px;align-items:center}#tabs{gap:4px}#tabs button{padding:0;font-size:14px}.row>*{flex:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 header h1{font-size:27px;line-height:1;margin:0 4px 0 0;flex:none;letter-spacing:-.01em}header button{padding:0 4px}
 header label{display:flex;align-items:center;gap:5px;flex:1.15;font-size:13px}header input{width:100%;font-size:16px;text-align:center;padding:0 2px;-webkit-user-select:text;user-select:text}
-#pad{flex:1;min-height:120px;position:relative;touch-action:none;cursor:pointer;margin:0 -12px}
+#preset{flex:1.6;padding:0 6px 0 10px}#pad{flex:1;min-height:120px;position:relative;touch-action:none;cursor:pointer;margin:0 -12px}
 #pad canvas{position:absolute;inset:0;width:100%;height:100%}
 #hint{min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .vials{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -56,7 +56,7 @@ header label{display:flex;align-items:center;gap:5px;flex:1.15;font-size:13px}he
 <script src="engine.js"></script>
 <script>
 {
-const T=THORAX,$=i=>document.getElementById(i),INK='#1c130d',G=['#d3db35','#ff7a38','#ff86bd','#45d3bd'];
+const T=THORAX,$=i=>document.getElementById(i),INK='#1c130d',G=['#d3db35','#ff7a38','#ff86bd','#45d3bd','#c3a1ff','#ff6259'];
 // Order: the nine engine sliders, then Vary, Drive
 const PRE=[{
  'Big beetle':[.6,.6,.6,.7,.55,.7,.5,.35,.45,.35,.2],'Boot heel':[.82,.85,.9,.6,.6,.6,.35,.55,.75,.4,.35],'Fat grub':[.7,.42,.06,.95,.85,.95,.8,.5,.6,.35,.2],
@@ -67,27 +67,40 @@ const PRE=[{
  'Jammed gear':[.6,.9,.9,.45,.15,.95,.7,.9,.6,.7,.5],'Hydraulic knee':[.75,.25,.2,.25,.95,.15,.75,.1,.65,.3,.15],'Cassette bot':[.3,.85,1,.7,.2,.7,.45,1,.8,.6,.3],
  'Titan step':[1,.2,.15,.6,.7,.35,1,.3,.9,.3,.6],'Lock pick':[.12,1,.85,.1,.05,.9,.4,.5,.2,.8,.05]
 },{
- 'Latex slap':[.4,.55,.5,.5,.6,.2,.35,.5,.4,.35,.2],'Balloon neck':[.72,.7,1,.8,.3,0,0,.05,.25,.4,.15],'Ball drop':[.35,.5,.15,.4,.75,.95,.25,.7,.6,.25,.2],
- 'Gloss bubble':[.62,.85,.1,.3,.45,.3,1,.35,.7,.4,.1],'Rubber sub':[.12,.8,.05,.3,.35,0,.1,1,.8,.2,.4],'Wet glove':[.5,.9,.9,.25,.8,.1,.1,.3,.85,.6,.35],
+ 'Band slap':[.4,.55,.5,.5,.6,.2,.35,.5,.4,.35,.2],'Inner tube':[.72,.7,1,.8,.3,0,0,.05,.25,.4,.15],'Ball drop':[.35,.5,.15,.4,.75,.95,.25,.7,.6,.25,.2],
+ 'Gloss bubble':[.62,.85,.1,.3,.45,.3,1,.35,.7,.4,.1],'Rubber sub':[.12,.8,.05,.3,.35,0,.1,1,.8,.2,.4],'Wet strap':[.5,.9,.9,.25,.8,.1,.1,.3,.85,.6,.35],
  'Plastic whip':[.55,1,.3,.6,1,0,.7,.4,.3,.5,.5],'Squeak roll':[.9,.5,.7,1,.5,.8,.3,0,.5,.7,.2]
 },{
  'First contact':[.4,.45,.3,.5,.5,.4,.3,.4,.4,.35,.2],'Shredder':[.35,.7,.6,.8,.9,1,.2,.1,.5,.6,.4],'Throat singer':[.18,.35,.35,.15,.45,.15,.1,1,.6,.4,.3],
  'Tube insect':[.55,.25,.15,.6,.75,.5,1,.2,.45,.5,.15],'Broken modem':[.7,.3,.05,1,1,.6,.1,.3,.55,.7,.1],'Acid tongue':[.22,.6,.75,.3,.65,.35,.5,.85,.4,.4,.5],
  'Dust bell':[.6,.5,0,.9,.1,.1,.8,0,.7,.6,0],'Noise clot':[.3,1,1,.7,.7,.7,.4,.3,.15,.5,.45]
+},{
+ 'Glove snap':[.4,.5,.3,.3,.55,.75,.7,.1,0,.35,.2],'Catsuit squeak':[.5,.6,.35,1,.85,.25,.3,0,0,.45,.2],'Balloon rub':[.55,.75,.08,1,.7,.1,0,.8,0,.4,.15],
+ 'Balloon pop':[.6,.9,.1,.35,.6,.6,0,.7,1,.3,.25],'Latex whip':[.3,.95,.45,.05,.5,1,1,0,0,.3,.4],'Fingertip flick':[.08,.7,.2,.15,.5,.8,.4,0,0,.5,.1],
+ 'Wader boot':[.85,.25,1,.6,.6,.9,.85,.25,0,.4,.4],'Slack bedsheet':[1,.12,.25,.4,.3,.8,.5,0,0,.5,.25],'Bubblegum burst':[.3,.8,.15,.5,.4,.45,.2,1,.45,.5,.2]
+},{
+ 'Tongue squish':[.4,.55,.45,.75,.35,.55,.5,.4,.45,.35,.2],'One gush':[.42,.5,.4,.85,.3,.6,0,0,.5,.35,.2],'Rinse and swish':[.55,.7,.6,.9,.15,.8,.9,.85,.4,.4,.15],
+ 'Stringy drool':[.5,.2,.5,.8,.95,.35,.7,.3,.35,.5,.2],'Gap-tooth squirt':[.35,.95,.85,.55,.1,.4,.1,.15,.8,.4,.25],'Clenched seethe':[.35,.35,.05,.35,.25,.15,.9,.3,.75,.4,.3],
+ 'Froth mouth':[.45,.45,.35,1,.5,1,.6,.6,.6,.45,.1],'Slurp back':[.5,.4,.4,.8,.45,.5,1,.35,.3,.4,.25],'Monster chew':[1,.4,.7,1,.7,.7,.8,.75,.15,.5,.45],'Tiny teeth':[.02,.85,.3,.7,.1,.6,.4,.6,.9,.5,.1]
 }];
 const st0=()=>({v:0,roll:1,curve:0,bend:0,ch:1});
 const S={cur:0,bpm:172,swing:0,p:T.ENGINES.map((e,i)=>[...Object.values(PRE[i])[0],.75]),name:PRE.map(o=>Object.keys(o)[0]),tr:T.ENGINES.map(()=>({len:16,mute:false,steps:Array.from({length:16},st0)}))};
 const put=(e,o)=>{for(const k in o)Object.assign(S.tr[e].steps[k],{v:1},o[k])};
 put(0,{0:{},3:{v:.7},6:{roll:4,curve:.6,bend:.6,v:.8},10:{},14:{roll:8,curve:-.4,bend:1,ch:.6,v:.8}});S.tr[0].len=16;
-put(1,{4:{},12:{roll:2,v:.8}});put(2,{0:{},7:{v:.7,bend:.6},10:{ch:.7,bend:-.4}});S.tr[2].len=12;put(3,{2:{v:.6,ch:.6},5:{roll:6,curve:.8,bend:-1.4,v:.7}});S.tr[3].len=7;
+put(1,{4:{},12:{roll:2,v:.8}});put(2,{0:{},7:{v:.7,bend:.6},10:{ch:.7,bend:-.4}});S.tr[2].len=12;put(3,{2:{v:.6,ch:.6},5:{roll:6,curve:.8,bend:-1.4,v:.7}});S.tr[3].len=7;put(4,{6:{v:.8,bend:.4},9:{roll:3,curve:.4,bend:-.6,ch:.75,v:.7}});S.tr[4].len=14;put(5,{3:{v:.7},11:{ch:.8,bend:-.5},15:{roll:3,curve:.5,bend:.8,v:.7}});
+const FRESH=JSON.stringify(S);
 const KEY='thorax.v1';
-const load=j=>{if(!j||!Array.isArray(j.p)||j.p.length!==4||!Array.isArray(j.tr))return;Object.assign(S,j)};
+const NE=T.ENGINES.length;
+const load=j=>{ // sessions saved before an engine existed keep everything and gain the new one, with an empty pattern
+ if(!j||!Array.isArray(j.p)||!Array.isArray(j.tr)||!Array.isArray(j.name)||j.p.length>NE)return;const f=JSON.parse(FRESH);
+ for(let i=j.p.length;i<NE;i++){j.p[i]=f.p[i];j.name[i]=f.name[i];j.tr[i]={len:16,mute:false,steps:Array.from({length:16},st0)}}
+ Object.assign(S,j)};
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 let sT;const keep=()=>{clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250)};
 const hist=[];const mark=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift();$('back').disabled=false};
 
 /* ---------------------------------------------------------------- audio */
-let ctx,send=null,an,scope=new Float32Array(1024),boot=null,V={p:[0,0,0,0],s:[0,0,0],v:[0,0,0],r:[0,0],a:[0,0],i:[-1,-1,-1,-1]},playing=false,recording=false,chunks=[],recN=0;
+let ctx,send=null,an,scope=new Float32Array(1024),boot=null,V={p:[0,0,0,0,0,0],m:[0,0,0],l:[.4,0,0],s:[0,0,0],v:[0,0,0],r:[0,0],a:[0,0],i:[-1,-1,-1,-1,-1,-1]},playing=false,recording=false,chunks=[],recN=0;
 const hint=t=>{$('hint').textContent=t};
 function onmsg(m){
  if(m.t==='vis'){V=m;if(m.s[2]>.05)crack(m.s[2]);showNow()}
@@ -164,8 +177,35 @@ function alien(t){
  c.fill();c.fillStyle='#fff';const e=R*(.17+.08*V.a[1]);for(const s of[-1,0,1])ell(W/2+s*R*.36,H/2-R*(s?.06:.24),e*.7,e);c.fillStyle=INK;for(const s of[-1,0,1])ell(W/2+s*R*.36+(isDown?fx-.5:Math.sin(t*.7)*.3)*e*.7,H/2-R*(s?.06:.24)+(isDown?fy-.5:0)*e,e*.3,e*.42);
  c.fillStyle=G[3];ell(W/2,H/2+R*.3,R*(.24+.1*pk),Math.max(3,R*.3*pk*(.4+V.a[0])))
 }
-const draws=[bug,arm,band,alien];
-(function loop(ms){c.clearRect(0,0,W,H);draws[S.cur](ms/1000);requestAnimationFrame(loop)})(0);
+let dent=0,torn=0;
+function sheet(t){ // a glossy sheet clipped at four corners, dented by the finger
+ const st=V.l[0],q=S.p[4],k=isDown&&S.cur===4,z=.72+.28*q[0],w=W*.43*z*(.9+.14*st),h=H*.41*z*(.9+.14*st),x=W/2,y=H/2,sag=.1+.16*q[1]*st;torn+=((V.l[2]?1:0)-torn)*.35;dent+=((k?1:Math.min(1,Math.abs(V.l[1])*7))-dent)*.4;
+ const fxp=k?x+(fx-.5)*w*1.5:x,fyp=k?y+(fy-.5)*h*1.5:y,C=[[-1,-1],[1,-1],[1,1],[-1,1]],wb=Math.sin(t*90)*Math.min(1,V.p[4])*5;
+ c.strokeStyle=INK;c.lineWidth=5;c.lineCap='round';for(const[a,b]of C){c.beginPath();c.moveTo(x+a*w,y+b*h);c.lineTo(x+a*W*.6,y+b*H*.6);c.stroke()}
+ c.save();if(torn>.05){c.globalAlpha=1}
+ c.fillStyle=INK;c.beginPath();c.moveTo(x-w,y-h);c.quadraticCurveTo(x,y-h*(1-sag*2)+wb,x+w,y-h);c.quadraticCurveTo(x+w*(1-sag*2)-wb,y,x+w,y+h);c.quadraticCurveTo(x,y+h*(1-sag*2)-wb,x-w,y+h);c.quadraticCurveTo(x-w*(1-sag*2)+wb,y,x-w,y-h);c.closePath();c.fill();
+ c.save();c.clip();const r=Math.min(w,h)*.3*(.6+.5*dent);
+ c.lineCap='round';for(const[a,b]of C){c.strokeStyle='#5a4368';c.lineWidth=2.5;for(const o of[-.16,0,.16]){const X=x+a*w*.86,Y=y+b*h*.86,g=Math.atan2(fyp-Y,fxp-X)+o,d=Math.hypot(fxp-X,fyp-Y)-r*1.25;if(d>8){c.beginPath();c.moveTo(X,Y);c.lineTo(X+Math.cos(g)*d*(.35+.6*dent),Y+Math.sin(g)*d*(.35+.6*dent));c.stroke()}}}
+ c.strokeStyle='#fff';c.lineWidth=Math.max(5,h*.06);c.beginPath();c.moveTo(x-w*.72,y-h*.5);c.quadraticCurveTo(x-w*.2,y-h*(.62-sag),x+w*.12,y-h*(.6-sag)+wb);c.stroke();c.beginPath();c.moveTo(x+w*.3,y-h*(.58-sag)+wb);c.lineTo(x+w*.36,y-h*(.58-sag)+wb);c.stroke();
+ if(torn<.3){c.fillStyle='#3a2a45';ell(fxp,fyp,r*1.15,r);c.fillStyle='#0c0709';ell(fxp+r*.08,fyp+r*.1,r*.86,r*.74);c.strokeStyle='#fff';c.lineWidth=Math.max(3,r*.13);c.beginPath();c.ellipse(fxp,fyp,r*.98,r*.84,0,.5,1.7);c.stroke()}
+ c.restore();
+ if(torn>.05){c.fillStyle=G[4];c.beginPath();for(let i=0;i<22;i++){const g=i/22*6.283,R0=Math.min(w,h)*torn*(i%2?.42:.95)*(.8+.3*Math.sin(i*7.3));c[i?'lineTo':'moveTo'](x+Math.cos(g)*R0*1.25,y+Math.sin(g)*R0)}c.closePath();c.fill()}
+ c.restore();c.fillStyle='#fff';for(const[a,b]of C){c.fillStyle=INK;ell(x+a*w,y+b*h,13,13);c.fillStyle='#fff';ell(x+a*w,y+b*h,5,5)}
+}
+let drops=[],tg=0;
+function mouth(t){ // clenched teeth, the tongue pushing behind them, spit coming through whichever gap is open
+ const m=V.m,z=.8+.25*S.p[5][0],w=Math.min(W*.46,H*.8)*z,h=Math.min(H*.42,w*.8),x=W/2,y=H/2,n=6,gp=w*(.012+.05*S.p[5][2]),fl=m[2]||0;tg+=((m[0]||0)-tg)*.35;
+ c.fillStyle='#8f1420';c.beginPath();c.moveTo(x-w,y);c.bezierCurveTo(x-w*.6,y-h*1.15,x-w*.25,y-h*1.2,x,y-h*.92);c.bezierCurveTo(x+w*.25,y-h*1.2,x+w*.6,y-h*1.15,x+w,y);c.bezierCurveTo(x+w*.6,y+h*1.25,x-w*.6,y+h*1.25,x-w,y);c.fill();
+ c.save();c.fillStyle=INK;c.beginPath();c.ellipse(x,y,w*.8,h*.7,0,0,7);c.fill();c.clip();
+ c.fillStyle='#ff9db0';ell(x+(isDown&&S.cur===5?(fx-.5)*w*.5:Math.sin(t*2)*w*.03),y+h*(.42-.4*Math.min(1,tg)),w*(.46+.16*tg),h*(.36+.16*tg));
+ const tw=w*1.5/n,sh=Math.sin(t*60)*fl*2;for(let i=0;i<n;i++){const X=x-w*.75+i*tw,k=1-.18*Math.abs(i-2.5);c.fillStyle='#fffbe8';for(const q of[0,1]){const H0=h*.62*k;c.beginPath();c.roundRect(X+gp/2,q?y+gp*.35+sh*.4:y-H0-gp*.35,tw-gp,H0,q?[tw*.12,tw*.12,tw*.3,tw*.3]:[tw*.3,tw*.3,tw*.14,tw*.14]);c.fill()}}
+ c.restore();
+ if(fl>.03)for(let i=0;i<7;i++)if((m[3+i]||Math.random()<.15)&&drops.length<110&&Math.random()<.35+fl*.5){const X=x-w*.72+(i+.5)*w*1.44/7;drops.push({x:X,y:y+(Math.random()-.5)*h*.5,vx:(X-x)*.012+(Math.random()-.5)*2.4,vy:-Math.random()*2.6*fl-.3,r:w*(.012+.05*Math.random()**2*(.5+S.p[5][3])),l:1})}
+ for(const o of drops){o.l-=.02;o.x+=o.vx;o.y+=o.vy;o.vy+=.13;o.vx*=.97;const r=o.r*Math.max(0,Math.min(1,o.l*3));c.fillStyle='#e4fbff';ell(o.x,o.y,r,r);c.fillStyle=INK;c.globalAlpha=.75;c.lineWidth=1.5;c.strokeStyle=INK;c.beginPath();c.arc(o.x,o.y,r,0,7);c.stroke();c.globalAlpha=1;c.fillStyle='#fff';ell(o.x-r*.3,o.y-r*.3,r*.28,r*.28)}drops=drops.filter(o=>o.l>0);
+ const th=S.p[5][4]*fl;if(th>.05){c.strokeStyle='#e4fbff';c.lineWidth=2+th*4;c.lineCap='round';for(let i=0;i<4;i++){const X=x-w*.5+i*w*.33;c.beginPath();c.moveTo(X,y-h*.2);c.quadraticCurveTo(X+Math.sin(t*9+i)*8,y+h*.3,X+Math.sin(t*5+i)*6,y+h*(.35+.5*th));c.stroke()}}
+}
+const draws=[bug,arm,band,alien,sheet,mouth];
+(function loop(ms){requestAnimationFrame(loop);c.clearRect(0,0,W,H);draws[S.cur](ms/1000)})(0);
 
 /* ---------------------------------------------------------------- sliders */
 function vial(o){ // {label,help,get,set,def,min,max,int,bi,fmt}
@@ -200,7 +240,7 @@ $('scr').onclick=()=>{mark();const r=Math.random,t=S.tr[S.cur],den=.22+r()*.35;t
 
 /* ---------------------------------------------------------------- everything else */
 const tabs=T.ENGINES.map((e,i)=>{const b=document.createElement('button');b.role='tab';b.textContent=e.name;b.onclick=()=>{release();S.cur=i;keep();draw()};$('tabs').append(b);return b});
-const TIP=['Hold and grind to crush it, let go to suck it back','Tap to transform. Hold and slide to move the joint yourself','Hold to stretch, scrub to squeak, let go to snap','Tap to provoke it. Slide for pitch, up for more tangle'];
+const TIP=['Hold and grind to crush it, let go to suck it back','Tap to transform. Hold and slide to move the joint yourself','Hold to stretch, scrub to squeak, let go to snap','Tap to provoke it. Slide for pitch, up for more tangle','Pull it tight, scrub to squeak, let go to snap','Drag right to push spit out, left to suck it in'];
 function draw(){
  document.body.style.background=G[S.cur];document.documentElement.style.setProperty('--g',G[S.cur]);document.querySelector('meta[name=theme-color]').content=G[S.cur];tabs.forEach((b,i)=>b.setAttribute('aria-selected',i===S.cur));
  $('preset').replaceChildren(...[...Object.keys(PRE[S.cur]),...(PRE[S.cur][S.name[S.cur]]?[]:[S.name[S.cur]])].map(n=>new Option(n,n,false,n===S.name[S.cur])));$('bpm').value=S.bpm;$('back').disabled=!hist.length;nowI=-1;knobs();steps();sks.forEach(d=>d.draw());hint(TIP[S.cur])}
