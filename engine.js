@@ -742,6 +742,7 @@ class Box {
   stepLen() { return this.fs * 60 / this.bpm / 4; }
   seq(end) {
     while (this.next < end) {
+      if (this.onStep) this.onStep(this.n, Math.max(0, Math.round(this.next - this.t)));
       const L = this.stepLen(), sw = (this.n & 1 ? 1 - this.swing : 1 + this.swing), dur = L * sw;
       for (const t of this.tr) {
         t.i = this.n % t.len; const s = t.steps[t.i]; if (!s.v || t.mute || this.r.n() > s.ch) continue;
@@ -771,9 +772,36 @@ function renderHit(i, params, fs, seed, bend) {
   return [l.slice(0, end), r.slice(0, end)];
 }
 
-/* message handling shared by the worklet and the fallback node */
+/* message handling shared by the worklet and the fallback node, plus recording, metronome and count-in.
+   Beats come from the pattern while it plays and from a free-running clock otherwise. The click is mixed in after the
+   recorder's tap, so it is heard but never recorded. LAT is the limiter's look-ahead: the recorder and the click both
+   wait for it, which puts the downbeat on the first sample of the file. */
+const LAT = 63;
 class Host {
-  constructor(fs, post) { this.fs = fs; this.post = post; this.box = new Box(fs); this.rec = false; this.c = 0; this.rl = null; this.rn = 0; }
+  constructor(fs, post) {
+    this.fs = fs; this.post = post; this.box = new Box(fs); this.rec = false; this.c = 0; this.rl = null; this.rn = 0;
+    this.met = false; this.wait = false; this.target = 0; this.left = 0; this.run = false; this.nb = 0; this.beat = 0; this.pend = false; this.skip = -1; this.ck = []; this.ce = 0; this.cp = 0; this.cf = 0; this.cd = Math.exp(-1 / (fs * 0.012));
+    this.box.onStep = (n, off) => { if (n % 4) return; const hit = this.wait && n >= this.target; if (hit) this.go(off); this.tick(off, n % 16 === 0, this.wait ? (this.target - n) / 4 : 0); };
+  }
+  beatLen() { return this.fs * 60 / this.box.bpm; }
+  tick(off, accent, left) { if (this.met || left > 0) this.ck.push({ t: off + LAT, a: accent }); if (left > 0) this.post({ t: 'count', left }); }
+  go(off) { this.wait = false; this.rec = true; this.rl = null; this.skip = off + LAT; this.post({ t: 'recstart' }); }
+  free(next, beat) { this.run = true; this.nb = next; this.beat = beat; }
+  record(on, bars) {
+    const b = this.box;
+    if (!on) { const was = this.rec; this.wait = false; if (was) this.flush(); this.rec = false; this.run = false; this.skip = -1; this.rl = null; if (this.pend) { this.pend = false; b.start(); } if (was) this.post({ t: 'recend' }); return; }
+    if (!bars) { if (!b.play) this.free(0, 0); this.go(0); return; }
+    this.wait = true;
+    if (b.play) { this.target = Math.ceil((b.n - 1 + bars * 16) / 16) * 16; this.post({ t: 'count', left: Math.ceil((this.target - b.n + 1) / 4) }); } // on the first bar line at least that many bars away
+    else { this.left = bars * 4; this.free(0, 0); }
+  }
+  play(on) {
+    const b = this.box;
+    if (on) { if (this.wait || (this.run && this.met)) this.pend = true; else { this.run = false; b.start(); } return; } // while a count or the click is running, the pattern comes in on the next bar line
+    this.pend = false; if (!b.play) return;
+    if (this.wait || this.rec) { const k = (4 - b.n % 4) % 4; this.left = Math.max(0, Math.round((this.target - b.n - k) / 4)); this.free(Math.max(0, b.next - b.t + k * b.stepLen()), ((b.n + k) / 4) % 4); }
+    b.stop();
+  }
   msg(m) {
     const b = this.box, e = b.e[m.e];
     switch (m.t) {
@@ -782,21 +810,40 @@ class Host {
       case 'down': e.down(m.x, m.y); break;
       case 'move': e.move(m.x, m.y); break;
       case 'up': e.up(); break;
-      case 'play': m.v ? b.start() : b.stop(); break;
+      case 'play': this.play(m.v); break;
       case 'bpm': b.bpm = m.v; break;
       case 'swing': b.swing = m.v; break;
       case 'track': { const t = b.tr[m.e]; t.len = m.v.len; t.mute = m.v.mute; t.steps = m.v.steps; break; }
-      case 'rec': if (this.rec && !m.v) { this.flush(); this.post({ t: 'recend' }); } this.rec = m.v; this.rl = null; break;
+      case 'met': this.met = m.v; break;
+      case 'rec': this.record(m.v, m.bars | 0); break;
     }
   }
   flush() { if (this.rl && this.rn) { const l = this.rl.slice(0, this.rn), r = this.rr.slice(0, this.rn); this.post({ t: 'rec', l, r }, [l.buffer, r.buffer]); } this.rl = null; }
-  process(l, r) {
-    this.box.process(l, r, l.length);
-    if (this.rec) {
-      if (!this.rl) { this.rl = new Float32Array(8192); this.rr = new Float32Array(8192); this.rn = 0; }
-      this.rl.set(l, this.rn); this.rr.set(r, this.rn); this.rn += l.length; if (this.rn >= 8192) this.flush();
+  clock(n) { // free-running beats, used whenever the pattern is not playing
+    while (this.run && this.nb < n) {
+      const off = Math.round(this.nb);
+      if (this.wait && this.left <= 0) { this.go(off); this.beat = 0; }
+      if (this.pend && !this.wait && this.beat === 0) { this.pend = false; this.run = false; this.box.start(); this.box.t = -off; return; } // the pattern takes over the beat from here
+      this.tick(off, this.beat === 0, this.wait ? this.left : 0); if (this.wait) this.left--; this.beat = (this.beat + 1) % 4; this.nb += this.beatLen();
     }
-    this.c += l.length;
+    if (this.run) this.nb -= n;
+  }
+  process(l, r) {
+    const n = l.length; if (!this.box.play) this.clock(n);
+    this.box.process(l, r, n);
+    if (this.rec) {
+      let o = 0; if (this.skip > 0) { o = Math.min(n, this.skip); this.skip -= o; }
+      while (o < n) {
+        if (!this.rl) { this.rl = new Float32Array(8192); this.rr = new Float32Array(8192); this.rn = 0; }
+        const k = Math.min(n - o, 8192 - this.rn); this.rl.set(l.subarray(o, o + k), this.rn); this.rr.set(r.subarray(o, o + k), this.rn); this.rn += k; o += k; if (this.rn >= 8192) this.flush();
+      }
+    }
+    if (this.ck.length || this.ce > 1e-4) for (let i = 0; i < n; i++) {
+      if (this.ck.length && this.ck[0].t <= i) { const c = this.ck.shift(); this.ce = c.a ? 0.5 : 0.32; this.cp = 0; this.cf = (c.a ? 1760 : 1175) / this.fs; }
+      if (this.ce > 1e-4) { const y = Math.sin(TAU * this.cp) * this.ce; this.cp += this.cf; this.ce *= this.cd; l[i] = clamp(l[i] + y, -1, 1); if (r !== l) r[i] = clamp(r[i] + y, -1, 1); }
+    }
+    for (const c of this.ck) c.t -= n;
+    this.c += n;
     if (this.c > this.fs / 45) {
       this.c = 0; const e = this.box.e;
       this.post({ t: 'vis', p: e.map(x => x.peak), s: [e[0].pr, e[0].u, e[0].click], v: [e[1].pos, e[1].v, e[1].prog], r: [e[2].st, e[2].con], a: [e[3].md, e[3].env], l: [e[4].st, e[4].pos / e[4].a, e[4].torn], m: [e[5].tp, e[5].tv, e[5].fl, ...e[5].g.map(g => g.on)], i: this.box.tr.map(t => t.i) });
@@ -805,7 +852,7 @@ class Host {
   }
 }
 
-const API = { ENGINES, Box, Host, makeEngine, renderHit, _: { Mode, Limiter, friction, LM, Half, bandF }, NP, NS, VARY, DRIVE, LEVEL };
+const API = { ENGINES, Box, Host, LAT, makeEngine, renderHit, _: { Mode, Limiter, friction, LM, Half, bandF }, NP, NS, VARY, DRIVE, LEVEL };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.THORAX = API;
 
 if (typeof AudioWorkletProcessor !== 'undefined') {

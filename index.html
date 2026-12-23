@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Thorax</title>
-<meta name="claude:search" content="Thorax is a phone-sized noise box and synthesizer. You press and drag on a pad to crush a beetle, fold a robot arm, stretch rubber, snap a latex sheet, squish spit through teeth or scramble an alien voice, shape each sound with sliders, and sequence rolls on a 16-step grid. Flat bright color per sound engine. Records and bounces WAV files. Also: squish synth, sound design toy, foley generator, drum machine.">
+<meta name="claude:search" content="Thorax is a phone-sized noise box and synthesizer. You press and drag on a pad to crush a beetle, fold a robot arm, stretch rubber, snap a latex sheet, squish spit through teeth or scramble an alien voice, shape each sound with sliders, and sequence rolls on a 16-step grid. Flat bright color per sound engine. Records with a metronome and count-in, and bounces WAV files. Also: squish synth, sound design toy, foley generator, drum machine.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Thorax">
@@ -21,7 +21,7 @@ button:active{background:var(--mid)}button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 header h1{font-size:27px;line-height:1;margin:0 4px 0 0;flex:none;letter-spacing:-.01em}header button{padding:0 4px}
 header label{display:flex;align-items:center;gap:5px;flex:1.15;font-size:13px}header input{width:100%;font-size:16px;text-align:center;padding:0 2px;-webkit-user-select:text;user-select:text}
-#preset{flex:1.6;padding:0 6px 0 10px}#pad{flex:1;min-height:120px;position:relative;touch-action:none;cursor:pointer;margin:0 -12px}
+#views{gap:5px}#views button{padding:0;white-space:nowrap;font-size:14px}#bounce{flex:1.35}#preset{flex:1.6;padding:0 6px 0 10px}#pad{flex:1;min-height:120px;position:relative;touch-action:none;cursor:pointer;margin:0 -12px}
 #pad canvas{position:absolute;inset:0;width:100%;height:100%}
 #hint{min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .vials{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -45,7 +45,7 @@ header label{display:flex;align-items:center;gap:5px;flex:1.15;font-size:13px}he
 <div class="row" id="tabs" role="tablist" aria-label="Sound engine"></div>
 <div id="pad" role="button" tabindex="0" aria-label="Press, hold and drag to play"><canvas id="cv"></canvas></div>
 <div class="row"><select id="preset" aria-label="Sound"></select><button id="dice">Mutate</button><button id="back">Undo</button></div>
-<div class="row"><button id="tShape" aria-pressed="true">Shape</button><button id="tSteps" aria-pressed="false">Steps</button><button id="bounce">Bounce 16</button></div>
+<div class="row" id="views"><button id="tShape" aria-pressed="true">Shape</button><button id="tSteps" aria-pressed="false">Steps</button><button id="bounce">Bounce 16</button><button id="met" aria-pressed="false" aria-label="Metronome">Met</button><button id="cnt" aria-label="Count-in before recording">Count 1</button></div>
 <div id="hint" aria-live="polite"></div>
 <section id="shape"><div class="vials" id="knobs"></div></section>
 <section id="seq" hidden><div id="steps"></div>
@@ -100,15 +100,18 @@ let sT;const keep=()=>{clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setI
 const hist=[];const mark=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift();$('back').disabled=false};
 
 /* ---------------------------------------------------------------- audio */
-let ctx,send=null,an,scope=new Float32Array(1024),boot=null,V={p:[0,0,0,0,0,0],m:[0,0,0],l:[.4,0,0],s:[0,0,0],v:[0,0,0],r:[0,0],a:[0,0],i:[-1,-1,-1,-1,-1,-1]},playing=false,recording=false,chunks=[],recN=0;
+let ctx,send=null,an,scope=new Float32Array(1024),boot=null,V={p:[0,0,0,0,0,0],m:[0,0,0],l:[.4,0,0],s:[0,0,0],v:[0,0,0],r:[0,0],a:[0,0],i:[-1,-1,-1,-1,-1,-1]},playing=false,rs='idle',count=0,countAt=0,chunks=[],recN=0;
+let M={met:false,bars:1};try{const m=JSON.parse(localStorage.getItem('thorax.met'));if(m)M={met:!!m.met,bars:[0,1,2].includes(m.bars)?m.bars:1}}catch(e){}
 const hint=t=>{$('hint').textContent=t};
 function onmsg(m){
  if(m.t==='vis'){V=m;if(m.s[2]>.05)crack(m.s[2]);showNow()}
  else if(m.t==='rec'){chunks.push([m.l,m.r]);recN+=m.l.length;$('rec').textContent=mmss(recN/ctx.sampleRate)}
+ else if(m.t==='count'){if(rs==='count'){count=m.left;countAt=performance.now();$('rec').textContent=m.left}}
+ else if(m.t==='recstart'){if(rs==='count'||rs==='rec'){rs='rec';count=0;$('rec').textContent='0:00';if(M.bars)hint('Recording. The click is not in the file')}}
  else if(m.t==='recend')finishRec();
 }
 const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
-function pushAll(){if(!send)return;S.p.forEach((v,e)=>send({t:'params',e,v}));S.tr.forEach((v,e)=>send({t:'track',e,v}));send({t:'bpm',v:S.bpm});send({t:'swing',v:S.swing})}
+function pushAll(){if(!send)return;S.p.forEach((v,e)=>send({t:'params',e,v}));S.tr.forEach((v,e)=>send({t:'track',e,v}));send({t:'bpm',v:S.bpm});send({t:'swing',v:S.swing});send({t:'met',v:M.met})}
 async function start(){
  if(ctx){if(ctx.state!=='running')ctx.resume().catch(()=>{});return boot}
  return boot=(async()=>{
@@ -205,7 +208,8 @@ function mouth(t){ // clenched teeth, the tongue pushing behind them, spit comin
  const th=S.p[5][4]*fl;if(th>.05){c.strokeStyle='#e4fbff';c.lineWidth=2+th*4;c.lineCap='round';for(let i=0;i<4;i++){const X=x-w*.5+i*w*.33;c.beginPath();c.moveTo(X,y-h*.2);c.quadraticCurveTo(X+Math.sin(t*9+i)*8,y+h*.3,X+Math.sin(t*5+i)*6,y+h*(.35+.5*th));c.stroke()}}
 }
 const draws=[bug,arm,band,alien,sheet,mouth];
-(function loop(ms){requestAnimationFrame(loop);c.clearRect(0,0,W,H);draws[S.cur](ms/1000)})(0);
+(function loop(ms){requestAnimationFrame(loop);c.clearRect(0,0,W,H);draws[S.cur](ms/1000);
+ if(count){const a=Math.min(1,(performance.now()-countAt)/500),z=Math.min(H*.8,W*.6)*(1.12-.12*a);c.font='700 '+z+'px "Avenir Next Condensed","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=z*.12;c.strokeStyle=INK;c.strokeText(count,W/2,H/2);c.fillStyle='#fff';c.fillText(count,W/2,H/2)}})(0);
 
 /* ---------------------------------------------------------------- sliders */
 function vial(o){ // {label,help,get,set,def,min,max,int,bi,fmt}
@@ -253,7 +257,13 @@ $('back').onclick=()=>{const j=hist.pop();if(!j)return;const cur=S.cur;load(JSON
 const view=s=>{$('shape').hidden=s;$('seq').hidden=!s;$('tShape').setAttribute('aria-pressed',!s);$('tSteps').setAttribute('aria-pressed',s)};$('tShape').onclick=()=>view(false);$('tSteps').onclick=()=>view(true);
 $('bpm').onchange=e=>{S.bpm=Math.min(300,Math.max(40,parseInt(e.target.value)||172));e.target.value=S.bpm;if(send)send({t:'bpm',v:S.bpm});keep()};$('bpm').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('play').onclick=async()=>{await start();playing=!playing;send({t:'play',v:playing});$('play').textContent=playing?'Stop':'Play';$('play').setAttribute('aria-pressed',playing)};
-$('rec').onclick=async()=>{await start();recording=!recording;$('rec').setAttribute('aria-pressed',recording);if(recording){chunks=[];recN=0;$('rec').textContent='0:00'}send({t:'rec',v:recording})};
+$('rec').onclick=async()=>{await start();const on=rs==='idle';
+ if(on){chunks=[];recN=0;rs=M.bars?'count':'rec';count=0;$('rec').textContent=M.bars?'…':'0:00';if(M.bars)hint(playing?'Counting in to the next bar line':'Press Play now to start the pattern on the one')}
+ else{if(rs==='count'){$('rec').textContent='Record';hint('Count-in cancelled')}rs='idle';count=0}
+ $('rec').setAttribute('aria-pressed',on);send({t:'rec',v:on,bars:M.bars})};
+const metUI=()=>{$('met').setAttribute('aria-pressed',M.met);$('cnt').textContent=M.bars?'Count '+M.bars:'No count';try{localStorage.setItem('thorax.met',JSON.stringify(M))}catch(e){}};
+$('met').onclick=()=>{M.met=!M.met;metUI();if(send)send({t:'met',v:M.met});hint(M.met?'Click on while playing or recording. It is never recorded':'Click off')};
+$('cnt').onclick=()=>{M.bars=(M.bars+1)%3;metUI();hint(M.bars?`Record counts in ${M.bars} bar${M.bars>1?'s':''} first`:'Record starts right away')};metUI();
 
 /* 24-bit WAV, and a plain (stored) zip */
 function wav(parts,fs){let n=0;for(const p of parts)n+=p[0].length;const b=new Uint8Array(44+n*6),d=new DataView(b.buffer),s=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};s(0,'RIFF');d.setUint32(4,36+n*6,true);s(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,fs,true);d.setUint32(28,fs*6,true);d.setUint16(32,6,true);d.setUint16(34,24,true);s(36,'data');d.setUint32(40,n*6,true);let o=44;for(const[l,r]of parts)for(let i=0;i<l.length;i++)for(const x of[l[i],r[i]]){const v=Math.round(Math.max(-1,Math.min(1,x))*8388607);b[o++]=v;b[o++]=v>>8;b[o++]=v>>16}return b}
